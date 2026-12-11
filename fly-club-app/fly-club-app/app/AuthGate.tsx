@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
 // Pages anyone can open without signing in. Everything else needs a login.
-const PUBLIC_PAGES = ["/results", "/login"];
+const PUBLIC_PAGES = ["/results", "/tv", "/login"];
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();

@@ -1,22 +1,23 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { CLASS_ORDER, className } from "@/lib/classes";
 import Logo from "../Logo";
 
 type Ev = { id: number; event_date: string; description: string; match_type: string };
 type Season = { id: number; name: string; start_date: string; end_date: string };
+type Card = { member_id: number; shoot_class: string; card: number; score: number; group_score: number; flys: number };
 type Res = {
-  shoot_class: string; position: number; name: string; detail: number; bay: string;
+  member_id: number; shoot_class: string; position: number; name: string; detail: number; bay: string;
   total_score: number; total_group: number; total_points: number; total_flys: number;
 };
 type Rank = {
   shoot_class: string; position: number; name: string; events_shot: number;
   total_flys: number; total_score: number; total_group: number; total_points: number;
 };
-type Slide = { title: string; subtitle: string; kind: "event" | "season"; cls: string; rows: Res[] | Rank[] };
+type Slide = { title: string; subtitle: string; kind: "event" | "season"; cls: string; rows: Res[] | Rank[]; cards?: Card[] };
 
-const ROWS_PER_SLIDE = 12;
+const ROWS_PER_SLIDE = 14;
 const fmt = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 // Big-screen display for a TV: no login. Cycles through the latest event results and the
@@ -55,12 +56,14 @@ export default function TV() {
             .order("shoot_class").order("position");
           const rows = ((r.data as Res[]) || []);
           if (rows.length === 0) continue;
+          const cd = await supabase.from("event_cards").select("*").eq("event_id", e.id);
+          const cards = ((cd.data as Card[]) || []);
           setEventTitle(`${e.description} · ${fmt(e.event_date)}`);
           for (const c of CLASS_ORDER) {
             const cr = rows.filter((x) => x.shoot_class === c);
             for (let i = 0; i < cr.length; i += ROWS_PER_SLIDE) {
               const part = Math.ceil(cr.length / ROWS_PER_SLIDE) > 1 ? ` (${i / ROWS_PER_SLIDE + 1}/${Math.ceil(cr.length / ROWS_PER_SLIDE)})` : "";
-              out.push({ kind: "event", cls: c, title: `${className(c)}${part}`, subtitle: `${e.description}`, rows: cr.slice(i, i + ROWS_PER_SLIDE) });
+              out.push({ kind: "event", cls: c, title: `${className(c)}${part}`, subtitle: `${e.description}`, rows: cr.slice(i, i + ROWS_PER_SLIDE), cards });
             }
           }
           break;
@@ -123,30 +126,57 @@ export default function TV() {
       <div style={{ flex: 1, padding: "12px 32px", overflow: "hidden" }}>
         {error && <p style={{ fontSize: "2vw", color: "#f88" }}>{error}</p>}
         {!slide && !error && <p style={{ fontSize: "2.4vw", color: "#bbb" }}>No results to show yet.</p>}
-        {slide && slide.kind === "event" && (
-          <table style={{ width: "100%", borderCollapse: "collapse", background: "transparent", boxShadow: "none", borderRadius: 0 }}>
-            <thead>
-              <tr>
-                <th style={th}>#</th><th style={th}>Name</th><th style={th}>Det</th><th style={th}>{isRF ? "Target" : "Bay"}</th>
-                <th style={{ ...th, ...num }}>Score</th><th style={{ ...th, ...num }}>Group</th>
-                <th style={{ ...th, ...num }}>Total</th><th style={{ ...th, ...num }}>Flys</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(slide.rows as Res[]).map((r, i) => (
-                <tr key={i}>
-                  <td style={{ ...td, color: "#f5c400", fontWeight: 700 }}>{r.position}</td>
-                  <td style={{ ...td, fontWeight: 600 }}>{r.name}</td>
-                  <td style={td}>{r.detail}</td><td style={td}>{r.bay}</td>
-                  <td style={{ ...td, ...num }}>{r.total_score}</td>
-                  <td style={{ ...td, ...num }}>{r.total_group}</td>
-                  <td style={{ ...td, ...num, fontWeight: 700, color: "#f5c400" }}>{r.total_points}</td>
-                  <td style={{ ...td, ...num }}>{r.total_flys}</td>
+        {slide && slide.kind === "event" && (() => {
+          const cd = (r: Res, c: number) =>
+            (slide.cards || []).find((x) => x.member_id === r.member_id && x.shoot_class === r.shoot_class && x.card === c);
+          const h2: React.CSSProperties = { ...th, fontSize: "1.2vw", padding: "2px 6px", textAlign: "center", borderBottom: "2px solid #f5c400" };
+          const c2: React.CSSProperties = { ...td, fontSize: "1.55vw", padding: "4px 6px", textAlign: "center" };
+          const sep: React.CSSProperties = { borderLeft: "2px solid #444" };
+          return (
+            <table style={{ width: "100%", borderCollapse: "collapse", background: "transparent", boxShadow: "none", borderRadius: 0 }}>
+              <thead>
+                <tr>
+                  <th style={{ ...th, fontSize: "1.2vw", borderBottom: "none" }} rowSpan={2}>#</th>
+                  <th style={{ ...th, fontSize: "1.2vw", borderBottom: "none" }} rowSpan={2}>Name</th>
+                  <th style={{ ...th, fontSize: "1.2vw", borderBottom: "none" }} rowSpan={2}>{isRF ? "Tgt" : "Bay"}</th>
+                  {[1, 2, 3, 4, 5].map((c) => (
+                    <th key={c} colSpan={3} style={{ ...th, fontSize: "1.3vw", textAlign: "center", borderBottom: "none", ...sep }}>Card {c}</th>
+                  ))}
+                  <th colSpan={2} style={{ ...th, fontSize: "1.3vw", textAlign: "center", borderBottom: "none", ...sep }}>Total</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+                <tr>
+                  {[1, 2, 3, 4, 5].map((c) => (
+                    <Fragment key={c}>
+                      <th key={`s${c}`} style={{ ...h2, ...sep }}>S</th><th key={`g${c}`} style={h2}>G</th><th key={`f${c}`} style={h2}>F</th>
+                    </Fragment>
+                  ))}
+                  <th style={{ ...h2, ...sep }}>Score</th><th style={h2}>Flys</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(slide.rows as Res[]).map((r, i) => (
+                  <tr key={i}>
+                    <td style={{ ...td, fontSize: "1.8vw", color: "#f5c400", fontWeight: 700 }}>{r.position}</td>
+                    <td style={{ ...td, fontSize: "1.8vw", fontWeight: 600, whiteSpace: "nowrap" }}>{r.name}</td>
+                    <td style={{ ...td, fontSize: "1.8vw" }}>{r.bay}</td>
+                    {[1, 2, 3, 4, 5].map((c) => {
+                      const k = cd(r, c);
+                      return (
+                        <Fragment key={c}>
+                          <td key={`s${c}`} style={{ ...c2, ...sep }}>{k ? k.score : ""}</td>
+                          <td key={`g${c}`} style={c2}>{k ? k.group_score : ""}</td>
+                          <td key={`f${c}`} style={{ ...c2, color: "#f5c400" }}>{k ? k.flys : ""}</td>
+                        </Fragment>
+                      );
+                    })}
+                    <td style={{ ...c2, ...sep, fontSize: "1.9vw", fontWeight: 700, color: "#f5c400" }}>{r.total_points}</td>
+                    <td style={{ ...c2, fontSize: "1.9vw", fontWeight: 700 }}>{r.total_flys}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          );
+        })()}
         {slide && slide.kind === "season" && (
           <table style={{ width: "100%", borderCollapse: "collapse", background: "transparent", boxShadow: "none", borderRadius: 0 }}>
             <thead>

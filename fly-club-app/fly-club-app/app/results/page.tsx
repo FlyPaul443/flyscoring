@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { supabase, EventRow, EventFile, eventFileUrl } from "@/lib/supabase";
 import Logo from "../Logo";
 import { CLASS_ORDER, MATCH_NAMES, className } from "@/lib/classes";
@@ -18,7 +18,9 @@ type Ranking = {
   total_points: number;
 };
 
+type CardRow = { member_id: number; shoot_class: string; card: number; score: number; group_score: number; flys: number };
 type Result = {
+  member_id: number;
   shoot_class: string;
   position: number;
   name: string;
@@ -45,6 +47,8 @@ export default function PublicResults() {
   const [eventId, setEventId] = useState<number | null>(null);
   const [results, setResults] = useState<Result[]>([]);
   const [files, setFiles] = useState<EventFile[]>([]);
+  const [cards, setCards] = useState<CardRow[]>([]);
+  const [showCards, setShowCards] = useState(false);
 
   const [error, setError] = useState("");
 
@@ -86,6 +90,12 @@ export default function PublicResults() {
     if (eventId === null) return setFiles([]);
     supabase.from("event_files").select("*").eq("event_id", eventId).order("id")
       .then(({ data }) => setFiles((data as EventFile[]) || []));
+  }, [eventId]);
+
+  useEffect(() => {
+    if (eventId === null) return setCards([]);
+    supabase.from("event_cards").select("*").eq("event_id", eventId)
+      .then(({ data }) => setCards((data as CardRow[]) || []));
   }, [eventId]);
 
   useEffect(() => {
@@ -177,6 +187,7 @@ export default function PublicResults() {
               ))}
             </select>
             <span className="muted">ranked by Total Score, then flys</span>
+            <label><input type="checkbox" checked={showCards} onChange={(e) => setShowCards(e.target.checked)} /> Show each card (S / G / F)</label>
             {files.map((f) => (
               <a key={f.id} href={eventFileUrl(f.path)} target="_blank" rel="noreferrer">📄 {f.name}</a>
             ))}
@@ -189,6 +200,11 @@ export default function PublicResults() {
               <thead>
                 <tr>
                   <th>#</th><th>Name</th><th>Detail</th><th>{c === "RF" ? "Target" : "Bay"}</th>
+                  {showCards && [1, 2, 3, 4, 5].map((n) => (
+                    <Fragment key={n}>
+                      <th className="num" style={{ borderLeft: "2px solid #ccc" }}>C{n} S</th><th className="num">C{n} G</th><th className="num">C{n} F</th>
+                    </Fragment>
+                  ))}
                   <th className="num">Score</th>
                   <th className="num">Group</th>
                   <th className="num">Total Score</th>
@@ -199,6 +215,16 @@ export default function PublicResults() {
                 {results.filter((r) => r.shoot_class === c).map((r, i) => (
                   <tr key={i}>
                     <td>{r.position}</td><td>{r.name}</td><td>{r.detail}</td><td>{r.bay}</td>
+                    {showCards && [1, 2, 3, 4, 5].map((n) => {
+                      const k = cards.find((x) => x.member_id === r.member_id && x.shoot_class === r.shoot_class && x.card === n);
+                      return (
+                        <Fragment key={n}>
+                          <td className="num" style={{ borderLeft: "2px solid #ccc" }}>{k ? k.score : ""}</td>
+                          <td className="num">{k ? k.group_score : ""}</td>
+                          <td className="num">{k ? k.flys : ""}</td>
+                        </Fragment>
+                      );
+                    })}
                     <td className="num">{r.total_score}</td>
                     <td className="num">{r.total_group}</td>
                     <td className="num"><strong>{r.total_points}</strong></td>

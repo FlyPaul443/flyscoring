@@ -39,9 +39,11 @@ export default function ImportSheet({
     const byNo = mno != null ? members.find((m) => m.Membership_Number === mno) : undefined;
     if (byNo) return { id: String(byNo.id), note: "" };
     const n = norm(name);
-    const exact = members.filter((m) => norm(m.name) === n);
+    // Never match a member who has a different membership number from the sheet.
+    const ok = (m: Member) => !(mno != null && m.Membership_Number != null && m.Membership_Number !== mno);
+    const exact = members.filter((m) => ok(m) && norm(m.name) === n);
     if (exact.length === 1) return { id: String(exact[0].id), note: "matched by name" };
-    const part = members.filter((m) => norm(m.name).startsWith(n) || n.startsWith(norm(m.name)));
+    const part = members.filter((m) => ok(m) && (norm(m.name).startsWith(n) || n.startsWith(norm(m.name))));
     if (part.length === 1) return { id: String(part[0].id), note: "matched by name – check" };
     return { id: "", note: "not found" };
   }
@@ -54,14 +56,17 @@ export default function ImportSheet({
         setRows([]);
         setMessage("No shooters found in that PDF. Is it the bay / target sheet?");
       } else {
+        const seen = new Set<string>();
         setRows(parsed.map((p, i) => {
           const m = match(p.name, p.mno);
-          const dupe = m.id !== "" && taken.has(`${m.id}:${cls}`);
+          const inSheet = m.id !== "" && seen.has(m.id);
+          if (m.id !== "") seen.add(m.id);
+          const dupe = m.id !== "" && (taken.has(`${m.id}:${cls}`) || inSheet);
           const isNew = m.id === ""; // not found: add automatically as a new member
           return {
             key: i, include: !dupe, det: String(p.det), name: p.name, mno: p.mno,
             target: String(p.target), memberId: isNew ? "new" : m.id,
-            note: dupe ? "already entered in this class" : isNew ? "new member – will be added" : m.note,
+            note: dupe ? (inSheet ? "same member is already on this sheet – choose the right one" : "already entered in this class") : isNew ? "new member – will be added" : m.note,
           };
         }));
         setMessage(`${parsed.length} shooters read. Shooters not found are added as new members automatically. Check the list, fix anything wrong, then Import.`);

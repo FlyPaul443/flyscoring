@@ -203,9 +203,12 @@ export default function EventPage({ params }: { params: Promise<{ id: string }> 
     setMembers((mem.data as Member[]) || []);
     const list = ((ent.data as unknown as Entry[]) || []).slice();
     // Natural order: class, detail, then bay/target (so target 2 comes before 10).
+    // Rimfire runs by target number across all details (1, 2, 3 ... 31), so sort it by target only.
     list.sort((a, b) =>
-      a.shoot_class.localeCompare(b.shoot_class) || a.detail - b.detail ||
-      a.bay.localeCompare(b.bay, undefined, { numeric: true }));
+      a.shoot_class.localeCompare(b.shoot_class) ||
+      (a.shoot_class === "RF"
+        ? a.bay.localeCompare(b.bay, undefined, { numeric: true })
+        : a.detail - b.detail || a.bay.localeCompare(b.bay, undefined, { numeric: true })));
     setEntries(list);
     setResults((res.data as Result[]) || []);
   }

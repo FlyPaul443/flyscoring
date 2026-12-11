@@ -17,9 +17,13 @@ export default function Nav() {
           <Link href="/events">Events</Link>
           <Link href="/members">Members</Link>
           <Link href="/results">Public view</Link>
+          <a href="/tv" target="_blank" rel="noreferrer">TV display</a>
         </>
       ) : (
-        <Link href="/results">Fly Club results</Link>
+        <>
+          <Link href="/results">Fly Club results</Link>
+          <a href="/tv" target="_blank" rel="noreferrer">TV display</a>
+        </>
       )}
       <span className="spacer" />
       {isAdmin ? (

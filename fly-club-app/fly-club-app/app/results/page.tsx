@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { supabase, EventRow } from "@/lib/supabase";
+import { supabase, EventRow, EventFile, eventFileUrl } from "@/lib/supabase";
 import Logo from "../Logo";
 import { CLASS_ORDER, MATCH_NAMES, className } from "@/lib/classes";
 
@@ -44,6 +44,7 @@ export default function PublicResults() {
   const [events, setEvents] = useState<EventRow[]>([]);
   const [eventId, setEventId] = useState<number | null>(null);
   const [results, setResults] = useState<Result[]>([]);
+  const [files, setFiles] = useState<EventFile[]>([]);
 
   const [error, setError] = useState("");
 
@@ -80,6 +81,12 @@ export default function PublicResults() {
       .order("position")
       .then(({ data }) => setRanking((data as Ranking[]) || []));
   }, [seasonId]);
+
+  useEffect(() => {
+    if (eventId === null) return setFiles([]);
+    supabase.from("event_files").select("*").eq("event_id", eventId).order("id")
+      .then(({ data }) => setFiles((data as EventFile[]) || []));
+  }, [eventId]);
 
   useEffect(() => {
     if (eventId === null) return setResults([]);
@@ -170,6 +177,9 @@ export default function PublicResults() {
               ))}
             </select>
             <span className="muted">ranked by Total Score, then flys</span>
+            {files.map((f) => (
+              <a key={f.id} href={eventFileUrl(f.path)} target="_blank" rel="noreferrer">📄 {f.name}</a>
+            ))}
           </div>
           {CLASS_ORDER.filter((c) => results.some((r) => r.shoot_class === c)).map((c) => (
             <section key={c}>
@@ -178,7 +188,7 @@ export default function PublicResults() {
             <table>
               <thead>
                 <tr>
-                  <th>#</th><th>Name</th><th>Detail</th><th>Bay</th>
+                  <th>#</th><th>Name</th><th>Detail</th><th>{c === "RF" ? "Target" : "Bay"}</th>
                   <th className="num">Score</th>
                   <th className="num">Group</th>
                   <th className="num">Total Score</th>
